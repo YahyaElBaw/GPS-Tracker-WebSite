@@ -33,22 +33,37 @@ export const useCarsStore = defineStore('cars', () => {
     return cars.value.find((c) => c.id === selectedCarId.value) || null;
   });
 
+  const STATUS_RANK: Record<string, number> = {
+    moving: 0,
+    idle: 1,
+    offline: 2,
+  };
+
   const filteredCars = computed(() => {
     const q = searchQuery.value.toLowerCase().trim();
-    return cars.value.filter((car) => {
-      // Filter by status
-      if (statusFilter.value !== 'all' && car.status !== statusFilter.value) {
-        return false;
-      }
-      // Filter by search query (plate, brand, model)
-      if (q) {
-        const matchPlate = car.plate.toLowerCase().includes(q);
-        const matchBrand = car.brand.toLowerCase().includes(q);
-        const matchModel = car.model.toLowerCase().includes(q);
-        return matchPlate || matchBrand || matchModel;
-      }
-      return true;
-    });
+    return cars.value
+      .filter((car) => {
+        // Filter by status
+        if (statusFilter.value !== 'all' && car.status !== statusFilter.value) {
+          return false;
+        }
+        // Filter by search query (plate, brand, model)
+        if (q) {
+          const matchPlate = car.plate.toLowerCase().includes(q);
+          const matchBrand = car.brand.toLowerCase().includes(q);
+          const matchModel = car.model.toLowerCase().includes(q);
+          return matchPlate || matchBrand || matchModel;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const ra = STATUS_RANK[a.status] ?? 3;
+        const rb = STATUS_RANK[b.status] ?? 3;
+        if (ra !== rb) return ra - rb;
+        return `${a.brand} ${a.model} ${a.plate}`.localeCompare(
+          `${b.brand} ${b.model} ${b.plate}`
+        );
+      });
   });
 
   const metrics = computed(() => {

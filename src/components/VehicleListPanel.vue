@@ -395,18 +395,33 @@
           :key="car.id"
           type="button"
           @click="handleMobileSelect(car.id)"
-          class="w-full text-left rounded-[12px] p-2.5 border flex items-center justify-between gap-2"
+          class="w-full text-left rounded-[12px] p-2.5 border flex items-center justify-between gap-2.5"
           :style="{
             backgroundColor: carsStore.selectedCarId === car.id ? 'rgba(99, 102, 241, 0.14)' : 'var(--bg-raised)',
             borderColor: carsStore.selectedCarId === car.id ? '#6366F1' : 'var(--border-subtle)',
           }"
         >
-          <div class="min-w-0">
-            <div class="font-display font-semibold text-xs truncate" style="color: var(--text-primary);">
-              {{ car.brand }} {{ car.model }}
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="relative shrink-0">
+              <BrandLogo
+                :brand="car.brand"
+                rounded-class="w-8 h-8 rounded-[10px]"
+                :bg-color="getCarColor(car.color).body"
+                :text-hex="getCarColor(car.color).isLight ? '0B0D1A' : 'FFFFFF'"
+              />
+              <span
+                v-if="car.status === 'moving'"
+                class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2"
+                style="border-color: var(--bg-raised);"
+              />
             </div>
-            <div class="text-[10px] font-mono tabular-nums mt-0.5" style="color: var(--text-secondary);">
-              {{ car.plate }} · {{ car.position ? `${Math.round(car.position.speed)} km/h` : '0 km/h' }}
+            <div class="min-w-0">
+              <div class="font-display font-semibold text-xs truncate" style="color: var(--text-primary);">
+                {{ car.brand }} {{ car.model }}
+              </div>
+              <div class="text-[10px] font-mono tabular-nums mt-0.5" style="color: var(--text-secondary);">
+                {{ car.plate }} · {{ car.position ? `${Math.round(car.position.speed)} km/h` : '0 km/h' }}
+              </div>
             </div>
           </div>
           <StatusBadge :status="car.status" class="shrink-0" />

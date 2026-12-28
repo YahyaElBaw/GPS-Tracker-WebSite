@@ -96,10 +96,29 @@ const carsStore = useCarsStore();
 const socketStore = useSocketStore();
 
 let fallbackTimer: ReturnType<typeof setInterval> | null = null;
+let wakeLock: WakeLockSentinel | null = null;
+
+async function requestScreenWakeLock() {
+  if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
+  if (document.visibilityState !== 'visible') return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+  } catch {
+    // Ignore wake lock rejection (e.g. low battery mode or unsupported context)
+  }
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    void requestScreenWakeLock();
+  }
+}
 
 onMounted(async () => {
   await Promise.all([carsStore.fetchCars(), fetchAndApplyUserPreferences()]);
   socketStore.connect();
+  void requestScreenWakeLock();
+  document.addEventListener('visibilitychange', handleVisibilityChange);
   fallbackTimer = setInterval(() => {
     if (socketStore.status !== 'connected') {
       void carsStore.fetchCars();
@@ -109,6 +128,11 @@ onMounted(async () => {
 
 onUnmounted(() => {
   if (fallbackTimer) clearInterval(fallbackTimer);
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
+  if (wakeLock) {
+    void wakeLock.release().catch(() => {});
+    wakeLock = null;
+  }
   socketStore.disconnect();
 });
 </script>
