@@ -97,6 +97,7 @@ const socketStore = useSocketStore();
 
 let fallbackTimer: ReturnType<typeof setInterval> | null = null;
 let wakeLock: WakeLockSentinel | null = null;
+let lastResumeRefreshAt = 0;
 
 async function requestScreenWakeLock() {
   if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
@@ -108,9 +109,20 @@ async function requestScreenWakeLock() {
   }
 }
 
+function handleResumeRefresh() {
+  const now = Date.now();
+  if (now - lastResumeRefreshAt < 3000) return;
+  lastResumeRefreshAt = now;
+  void Promise.all([carsStore.fetchCars(), fetchAndApplyUserPreferences()]);
+  if (socketStore.status !== 'connected') {
+    socketStore.connect();
+  }
+}
+
 function handleVisibilityChange() {
   if (document.visibilityState === 'visible') {
     void requestScreenWakeLock();
+    handleResumeRefresh();
   }
 }
 
@@ -119,9 +131,17 @@ onMounted(async () => {
   socketStore.connect();
   void requestScreenWakeLock();
   document.addEventListener('visibilitychange', handleVisibilityChange);
+  window.addEventListener('focus', handleResumeRefresh);
+  window.addEventListener('online', handleResumeRefresh);
   fallbackTimer = setInterval(() => {
-    if (socketStore.status !== 'connected') {
+    const staleMs = socketStore.lastUpdateReceived
+      ? Date.now() - socketStore.lastUpdateReceived.getTime()
+      : Infinity;
+    if (socketStore.status !== 'connected' || staleMs > 45_000) {
       void carsStore.fetchCars();
+    }
+    if (socketStore.status === 'connected' && staleMs > 90_000) {
+      socketStore.connect();
     }
   }, 15000);
 });
@@ -129,6 +149,8 @@ onMounted(async () => {
 onUnmounted(() => {
   if (fallbackTimer) clearInterval(fallbackTimer);
   document.removeEventListener('visibilitychange', handleVisibilityChange);
+  window.removeEventListener('focus', handleResumeRefresh);
+  window.removeEventListener('online', handleResumeRefresh);
   if (wakeLock) {
     void wakeLock.release().catch(() => {});
     wakeLock = null;
